@@ -1258,7 +1258,8 @@ review navigation by hand with `finish:` and `only:`:
 
 ```ruby
 class EditCourseWizard < CourseWizard
-  EDITABLE_STEPS = %i[funding_type visa_sponsorship].freeze
+  # The funding and every question a funding change can bring in
+  EDITABLE_STEPS = %i[funding_type student_visa skilled_worker_visa deadline_required deadline_at].freeze
 
   attr_accessor :record
 
@@ -1327,7 +1328,8 @@ end
   or a Redirect node back to the record. Back from the first step goes there
   too.
 - `only:` limits the steps the edit can show, when the mapper seeds just some
-  of the answers.
+  of the answers. List every step a change of them can bring onto the path:
+  a step left out is never asked, so the edit can finish with it blank.
 - Check answers stays in the flow: the review navigation reads the path up to
   it, but an edit never shows it.
 

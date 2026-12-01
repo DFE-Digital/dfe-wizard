@@ -223,7 +223,9 @@ module DfE
         #   (defaults to the check answers step). An edit of a saved record can
         #   finish on a confirm step or a Redirect node instead.
         # @param only [Array<Symbol>, nil] When given, only these steps can be
-        #   shown. Useful for an edit that seeds just some of the answers.
+        #   shown. Useful for an edit that seeds just some of the answers. List
+        #   every step a change of them can bring onto the path: a step left
+        #   out is never asked, so the change can finish with it blank.
         # @return [Symbol, nil] Step to go to next, or nil to fall through
         # @raise [ArgumentError] If the graph declares no check answers step
         #
@@ -236,7 +238,9 @@ module DfE
         #   wizard.next_step_in_review  # => :skilled_worker_visa
         #
         # @example An edit of a saved course that finishes on a confirm page
-        #   wizard.next_step_in_review(finish: :confirm_changes, only: %i[funding_type skilled_worker_visa])
+        #   # funding brings in the visa questions, and a visa brings in its deadline
+        #   only = %i[funding_type student_visa skilled_worker_visa deadline_required deadline_at]
+        #   wizard.next_step_in_review(finish: :confirm_changes, only:)
         #
         # @api public
         def next_step_in_review(finish: check_answers_step, only: nil)
