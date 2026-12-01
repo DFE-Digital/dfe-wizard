@@ -1046,7 +1046,7 @@ raises without it):
 
 | When | The gem |
 |------|---------|
-| A step saves | Runs `Operations::ReviewNavigation` after Persist. During a change it records the step for Back links, starting afresh on the step whose Change link was followed. On every save of a step on the path it clears the answers the save took off the path |
+| A step saves | Runs `Operations::ReviewNavigation` after Persist. During a change it records the step for Back links, starting afresh on the step whose Change link was followed. On every save of a step on the path, once the steps ahead of it are valid, it clears the answers off the path |
 | Continue during a change | Goes to the first step ahead that needs an answer, then to check answers |
 | Back during a change | Retraces the steps shown in the change; from the step whose Change link was followed, goes to check answers |
 | A step path is built during a change | Adds `return_to_review`, except to check answers and the steps after it |
@@ -1083,7 +1083,7 @@ link_to 'Change', @wizard.change_path(:email)  # => "/registration/email?return_
 | `return_to_review?` | Boolean | Whether a change is in progress |
 | `change_path(step_id)` | String | The path for a Change link |
 | `review_asks_again(origin)` | Array | Steps a change asks even when valid (see below). Default none |
-| `clear_off_path_answers?` | Boolean | Whether saving the current step clears the answers off the path: only when the step is on the path |
+| `clear_off_path_answers?` | Boolean | Whether saving the current step clears the answers off the path: only when the step is on the path and the steps ahead of it, up to check answers, are valid |
 
 Override these methods to change how the review works. The gem calls them on
 the wizard, so keep the overrides public (`review_navigation?` can be either).
@@ -1198,15 +1198,23 @@ wizard.clear_off_path_answers
 # => [:student_visa, :deadline_required, :deadline_at]
 ```
 
-A blank answer can hide the steps after it, so their answers are cleared too
-until it is answered. That is usually what a change needs: after fee becomes
-salary, the deadline questions come back blank once the visa question is
-answered. Nothing is cleared when the path does not reach check answers.
+Nothing is cleared when the path does not reach check answers.
 
-Clear after a step saves, when `clear_off_path_answers?` says so: only a step on
-the path says something about the path. A step saved from off it (opened from a
-bookmark, say) changes no branch, and clearing would throw away its answer. With
-`review_navigation?` on, the gem does this on every save.
+Clear after a step saves, when `clear_off_path_answers?` says so:
+
+- Only a step on the path says something about the path. A step saved from off
+  it (opened from a bookmark, say) changes no branch, and clearing would throw
+  away its answer.
+- Only once the steps ahead of it, up to check answers, are valid. A blank
+  answer decides no branch yet, so the steps after it could still come back:
+  after fee becomes salary, the deadline answers are kept until the skilled
+  worker visa is answered, and kept if it is yes. Going back to fee keeps the
+  student visa answers too.
+
+Before a final submission, call `clear_off_path_answers` on its own: the path
+is as complete as it gets, and answers off it must not be submitted.
+
+With `review_navigation?` on, the gem does this on every save.
 
 ```ruby
 wizard.clear_off_path_answers if wizard.clear_off_path_answers?
@@ -1318,6 +1326,7 @@ def update
   @wizard.clear_off_path_answers if @wizard.clear_off_path_answers?
   return redirect_to(@wizard.next_step_path) unless @wizard.next_step == :course_page
 
+  @wizard.clear_off_path_answers
   @wizard.execute_operation(operation_class: UpdateCourse, step: @wizard.current_step)
   @wizard.clear_state
   redirect_to course_path(course)

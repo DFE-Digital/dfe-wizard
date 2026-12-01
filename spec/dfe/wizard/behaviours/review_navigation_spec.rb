@@ -70,17 +70,44 @@ RSpec.describe 'review_navigation?' do
       expect(review_shown).to eq(%i[funding_type])
     end
 
-    it 'clears the answers the change took off the path' do
+    it 'clears the answers the change took off the path, once the path is complete' do
       submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type)
+      submit(:skilled_worker_visa, { can_sponsor_skilled_worker_visa: 'false' }, origin: :funding_type)
 
       expect(repository.read).to include(funding_type: 'salary', can_sponsor_student_visa: nil,
                                          visa_deadline_required: nil, visa_deadline_at: nil)
     end
 
-    it 'clears off-path answers outside a change too, without recording the step' do
-      submit(:funding_type, { funding_type: 'salary' })
+    it 'keeps the answers after a blank one the change brought in, and reuses them' do
+      submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type)
+      expect(repository.read).to include(can_sponsor_student_visa: true, visa_deadline_required: true)
 
-      expect(repository.read).to include(can_sponsor_student_visa: nil)
+      visa = submit(:skilled_worker_visa, { can_sponsor_skilled_worker_visa: 'true' }, origin: :funding_type)
+
+      expect(repository.read).to include(can_sponsor_student_visa: nil, visa_deadline_required: true,
+                                         visa_deadline_at: '2026-09-01')
+      expect(visa.next_step).to eq(:check_answers)
+    end
+
+    it 'clears even when an answer before the saved step no longer validates' do
+      state_store.write(subject: 'maths')
+      submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type)
+      submit(:skilled_worker_visa, { can_sponsor_skilled_worker_visa: 'false' }, origin: :funding_type)
+
+      expect(repository.read).to include(subject: 'maths', can_sponsor_student_visa: nil, visa_deadline_required: nil)
+    end
+
+    it 'keeps every answer when the change is undone before the path is complete' do
+      submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type)
+      submit(:funding_type, { funding_type: 'fee' }, origin: :funding_type)
+
+      expect(repository.read).to include(CourseChange::Wizard.complete_answers)
+    end
+
+    it 'clears off-path answers outside a change too, without recording the step' do
+      submit(:qualification, { qualification: 'tda' })
+
+      expect(repository.read).to include(funding_type: nil, can_sponsor_student_visa: nil)
       expect(review_shown).to eq([])
     end
 

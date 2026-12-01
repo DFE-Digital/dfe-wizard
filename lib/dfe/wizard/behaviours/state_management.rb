@@ -209,8 +209,9 @@ module DfE
         # Off the path means: not on the path from the root to the check
         # answers step, over the current answers, and not reachable from the
         # check answers step (so answers after it, like a declaration, stay).
-        # A blank answer can hide the steps after it, so their answers are
-        # cleared too until it is answered.
+        # A blank answer can hide the steps after it, so called directly it
+        # clears their answers too. {#clear_off_path_answers?} holds off until
+        # the steps ahead of a save are answered.
         #
         # Kept as well: the answers of steps with `skip_when` (the app may fill
         # them in while the step is skipped), and any attribute that a kept
@@ -260,6 +261,15 @@ module DfE
         # answer it just saved. False when the graph declares no check answers
         # step, since there is no path to clear against.
         #
+        # False too while a step ahead of it, on the path to check answers, is
+        # not valid. A blank answer a change brought in decides no branch yet,
+        # so the steps after it could still come back: after fee becomes
+        # salary, the deadline answers are kept until the skilled worker visa
+        # is answered. Steps before it are not checked, so an old answer that
+        # no longer validates (and that an edit may not show) does not stop
+        # the clearing. A step after check answers has none ahead, so the
+        # whole path to check answers must be valid.
+        #
         # It is asked over the answers just saved, so a step whose own answer
         # takes it off the path (a `skip_when` that reads it) is not cleared.
         # Override it to change when answers are cleared.
@@ -272,7 +282,12 @@ module DfE
         # @see #clear_off_path_answers
         # @api public
         def clear_off_path_answers?
-          !check_answers_step.nil? && in_flow?(current_step_name)
+          return false if check_answers_step.nil? || !in_flow?(current_step_name)
+
+          ahead = flow_path(check_answers_step, from: current_step_name)
+          return valid_path_to?(check_answers_step) if ahead.empty? # after check answers
+
+          ahead[1...-1].all? { |step_id| valid?(step_id) }
         end
 
         # Save current step using configured operations pipeline

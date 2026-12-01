@@ -37,6 +37,14 @@ RSpec.describe 'clear_off_path_answers' do
       expect(answer(:funding_type, { funding_type: 'fee' }).clear_off_path_answers?).to be(true)
     end
 
+    it 'is false while a step on the path to check answers is blank' do
+      wizard = answer(:funding_type, { funding_type: 'salary' })
+      expect(wizard.clear_off_path_answers?).to be(false)
+
+      expect(answer(:skilled_worker_visa, { can_sponsor_skilled_worker_visa: 'false' }).clear_off_path_answers?)
+        .to be(true)
+    end
+
     # Funding is fee, so the skilled worker visa question is off the path
     it 'is false for a step saved from off the path' do
       wizard = answer(:skilled_worker_visa, { can_sponsor_skilled_worker_visa: 'true' })
@@ -46,6 +54,12 @@ RSpec.describe 'clear_off_path_answers' do
 
     it 'is true for a step after check answers' do
       expect(answer(:declaration, { declared: 'true' }).clear_off_path_answers?).to be(true)
+    end
+
+    it 'is false for a step after check answers while a step before it is blank' do
+      answer(:funding_type, { funding_type: 'salary' })
+
+      expect(answer(:declaration, { declared: 'true' }).clear_off_path_answers?).to be(false)
     end
 
     it 'is false when the wizard has no check answers step' do

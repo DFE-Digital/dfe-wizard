@@ -8,8 +8,9 @@ module DfE
       # on, unless the step lists its operations with `use:`. During a change
       # it records the step for Back links, starting afresh on the step whose
       # Change link was followed. On every save of a step on the path, in a
-      # change or not, it clears the answers of steps the save took off the
-      # path ({Behaviours::StateManagement#clear_off_path_answers?}).
+      # change or not, once the steps ahead of it on the path to check answers
+      # are valid, it clears the answers off the path
+      # ({Behaviours::StateManagement#clear_off_path_answers?}).
       #
       # It does nothing for the check answers step itself, or in a wizard
       # without one. It never returns a failure.
