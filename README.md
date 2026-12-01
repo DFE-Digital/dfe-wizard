@@ -1086,8 +1086,7 @@ link_to 'Change', @wizard.change_path(:email)  # => "/registration/email?return_
 | `clear_off_path_answers?` | Boolean | Whether saving the current step clears the answers off the path: only when the step is on the path |
 
 Override these methods to change how the review works. The gem calls them on
-the wizard, so keep the overrides public: a private `review_navigation?` turns
-the review navigation off.
+the wizard, so keep the overrides public (`review_navigation?` can be either).
 
 **Your own callbacks win.** The gem adds its callbacks after the wizard's own
 `before_next_step` and `before_previous_step`. A callback of the wizard that

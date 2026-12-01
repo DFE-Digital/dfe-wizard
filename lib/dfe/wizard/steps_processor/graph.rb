@@ -70,7 +70,7 @@ module DfE
         # With review navigation on, the review callbacks go after the
         # wizard's own, so the wizard's win when they return a step
         def self.add_review_navigation(dsl, registry, wizard)
-          return unless wizard.respond_to?(:review_navigation?) && wizard.review_navigation?
+          return unless wizard.respond_to?(:review_navigation?, true) && wizard.send(:review_navigation?)
           raise ArgumentError, 'review_navigation? needs graph.check_answers' unless registry.check_answers_node
 
           dsl.before_next_step { wizard.next_step_in_review if wizard.return_to_review? }

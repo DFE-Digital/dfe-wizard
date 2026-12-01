@@ -129,7 +129,7 @@ module DfE
         # ReviewNavigation runs last, after the app's operations, in a wizard
         # with review navigation on
         def review_operations
-          return [] unless @wizard.respond_to?(:review_navigation?) && @wizard.review_navigation?
+          return [] unless @wizard.respond_to?(:review_navigation?, true) && @wizard.send(:review_navigation?)
 
           [Operations::ReviewNavigation]
         end

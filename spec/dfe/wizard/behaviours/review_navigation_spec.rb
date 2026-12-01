@@ -28,6 +28,25 @@ RSpec.describe 'review_navigation?' do
     expect(wizard_at(:funding_type, wizard_class: CourseChange::Wizard).review_navigation?).to be(false)
   end
 
+  it 'is on everywhere when the wizard turns it on in a private method' do
+    private_class = Class.new(CourseChange::Wizard) do
+      def steps_processor
+        DfE::Wizard::StepsProcessor::Graph.draw(self, predicate_caller: state_store) { |graph| graph.flow :course_flow }
+      end
+
+      private
+
+      def review_navigation? = true
+    end
+    funding = submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type, wizard_class: private_class)
+    expect(funding.next_step_path).to eq('/course/skilled_worker_visa?return_to_review=funding_type')
+
+    visa = submit(:skilled_worker_visa, { can_sponsor_skilled_worker_visa: 'false' }, origin: :funding_type,
+                                                                                      wizard_class: private_class)
+    expect(visa.next_step).to eq(:check_answers)
+    expect(review_shown).to eq(%i[funding_type skilled_worker_visa])
+  end
+
   describe 'the operations of a step' do
     it 'are Validate and Persist when it is off' do
       expect(wizard_at(:funding_type, wizard_class: CourseChange::Wizard).steps_operator.operations_for(:funding_type))
