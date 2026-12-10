@@ -259,6 +259,70 @@ RSpec.describe 'review_navigation?' do
     end
   end
 
+  describe 'steps a change brings onto the path' do
+    let(:optional) { CourseChange::OptionalSpecialismWizard }
+
+    def review_added
+      wizard_at(:start_date).review_added
+    end
+
+    it 'asks an optional question the change brought in, though a blank answer is valid' do
+      subject = submit(:subject, { subject: 'physics' }, origin: :subject, wizard_class: optional)
+
+      expect(subject.next_step).to eq(:physics_specialism)
+    end
+
+    it 'goes back to check answers once that question is saved, even blank' do
+      submit(:subject, { subject: 'physics' }, origin: :subject, wizard_class: optional)
+      specialism = submit(:physics_specialism, { physics_specialism: '' }, origin: :subject, wizard_class: optional)
+
+      expect(specialism.next_step).to eq(:check_answers)
+      expect(review_added).to eq([])
+    end
+
+    it 'still asks it after Back to the step whose Change link was followed, and saving that again' do
+      submit(:subject, { subject: 'physics' }, origin: :subject, wizard_class: optional)
+      subject = submit(:subject, { subject: 'physics' }, origin: :subject, wizard_class: optional)
+
+      expect(subject.next_step).to eq(:physics_specialism)
+    end
+
+    it 'does not ask again the answers that come back onto the path' do
+      submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type)
+      visa = submit(:skilled_worker_visa, { can_sponsor_skilled_worker_visa: 'true' }, origin: :funding_type)
+
+      expect(visa.next_step).to eq(:check_answers)
+      expect(repository.read).to include(visa_deadline_required: true, visa_deadline_at: '2026-09-01')
+    end
+
+    it 'forgets a step the path no longer goes through' do
+      submit(:subject, { subject: 'physics' }, origin: :subject, wizard_class: optional)
+      submit(:subject, { subject: 'history' }, origin: :subject, wizard_class: optional)
+
+      expect(review_added).to eq([])
+    end
+
+    it 'does not ask one that only: leaves out' do
+      only_class = Class.new(optional) do
+        def steps_processor
+          DfE::Wizard::StepsProcessor::Graph.draw(self, predicate_caller: state_store) do |graph|
+            graph.flow :course_flow
+            graph.before_next_step { next_step_in_review(only: %i[subject]) if return_to_review? }
+          end
+        end
+      end
+      subject = submit(:subject, { subject: 'physics' }, origin: :subject, wizard_class: only_class)
+
+      expect(subject.next_step).to eq(:check_answers)
+    end
+
+    it 'records nothing outside a change' do
+      submit(:subject, { subject: 'physics' }, wizard_class: optional)
+
+      expect(review_added).to eq([])
+    end
+  end
+
   describe 'step paths during a change' do
     it 'carry the step whose Change link was followed' do
       wizard = submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type)

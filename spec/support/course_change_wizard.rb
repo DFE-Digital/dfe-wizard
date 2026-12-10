@@ -13,6 +13,7 @@
 #   start_date ─ check_answers ─ declaration ─ courses (redirect)
 #
 # During a change (a return_to_review param) it uses the review navigation.
+# OptionalSpecialismWizard asks the same, with an optional physics specialism.
 module CourseChange
   class StateStore
     include DfE::Wizard::StateStore
@@ -69,6 +70,11 @@ module CourseChange
     PhysicsSpecialism = Class.new(Question) do
       attribute :physics_specialism, :string
       validates :physics_specialism, inclusion: { in: %w[engineers none] }
+    end
+
+    # Optional: a blank answer is valid
+    OptionalPhysicsSpecialism = Class.new(Question) do
+      attribute :physics_specialism, :string
     end
 
     Qualification = Class.new(Question) do
@@ -143,7 +149,7 @@ module CourseChange
     def course_flow(graph)
       graph.add_node :level, Steps::Level
       graph.add_node :subject, Steps::Subject
-      graph.add_node :physics_specialism, Steps::PhysicsSpecialism
+      graph.add_node :physics_specialism, physics_specialism_step
       graph.add_node :qualification, Steps::Qualification
       graph.add_node :funding_type, Steps::FundingType
       graph.add_node :student_visa, Steps::StudentVisa
@@ -173,6 +179,10 @@ module CourseChange
       graph.add_edge from: :declaration, to: :courses
     end
 
+    def physics_specialism_step
+      Steps::PhysicsSpecialism
+    end
+
     # Answers for a complete secondary history course: QTS, fee-paying,
     # sponsoring student visas with an application deadline
     def self.complete_answers
@@ -200,6 +210,14 @@ module CourseChange
 
     def review_navigation?
       true
+    end
+  end
+
+  # The review wizard with an optional physics specialism, which a change to
+  # physics brings onto the path already valid
+  class OptionalSpecialismWizard < ReviewWizard
+    def physics_specialism_step
+      Steps::OptionalPhysicsSpecialism
     end
   end
 

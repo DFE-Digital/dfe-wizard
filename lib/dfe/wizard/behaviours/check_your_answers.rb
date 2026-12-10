@@ -205,11 +205,13 @@ module DfE
         # returns `finish`.
         #
         # Valid steps are skipped, so a change only shows the questions it
-        # affects: a required question that is new on the path, or whose
-        # answer the change made invalid. Steps with nothing required (an
-        # optional question, an information page) are valid, so they are
-        # skipped. A step whose valid options depend on an earlier answer must
-        # validate against the current branch for this to work.
+        # affects: a question whose answer the change made invalid, or a step
+        # the change brought onto the path that has no answer yet
+        # ({#review_added}), even when it is valid (an optional question, an
+        # information page). Steps that come back onto the path with an
+        # answer still stored are skipped. A step whose valid options depend
+        # on an earlier answer must validate against the current branch for
+        # this to work.
         #
         # The steps {#review_asks_again} returns for the change origin are
         # asked whenever they are on the path ahead, even when valid.
@@ -255,8 +257,10 @@ module DfE
           ahead = path[1...-1]
           ahead &= only.map(&:to_sym) if only
           asked_again = Array(review_asks_again(return_to_review)).map(&:to_sym)
+          added = review_added
 
-          ahead.find { |step_id| asked_again.include?(step_id) || !valid?(step_id) } || finish
+          ahead.find { |step_id| asked_again.include?(step_id) || added.include?(step_id) || !valid?(step_id) } ||
+            finish
         end
 
         # Steps a change asks again, even when they are already answered
@@ -349,6 +353,25 @@ module DfE
           Array(get_metadata(:review_shown)).map(&:to_sym)
         end
 
+        # Steps a change brought onto the path that have no answer yet
+        #
+        # With {#review_navigation?} on, each save during a change adds the
+        # steps that are on the path ahead of it to check answers, were not
+        # before the save, and have no answer stored. A step leaves the list
+        # once it has an answer (saving it, even blank), or is no longer on
+        # the path ahead. {#next_step_in_review} asks these steps even when
+        # they are valid. Kept in the wizard metadata under `:review_added`.
+        #
+        # @return [Array<Symbol>]
+        #
+        # @example Subject changed to physics, with an optional specialism
+        #   wizard.review_added  # => [:physics_specialism]
+        #
+        # @api public
+        def review_added
+          Array(get_metadata(:review_added)).map(&:to_sym)
+        end
+
         # Forget the steps shown in a change, so the next change starts afresh
         #
         # With {#review_navigation?} on, the gem calls it when the step whose
@@ -407,15 +430,39 @@ module DfE
         # followed. On every save of a step on the path it clears the answers
         # off the path, once {StateManagement#clear_off_path_answers?} allows.
         # Nothing for the check answers step itself, or a wizard without one.
-        def keep_review_navigation
+        #
+        # @param ahead_before [Array<Symbol>, nil] The steps ahead of this one,
+        #   to check answers, before the save ({#review_path_ahead})
+        def keep_review_navigation(ahead_before = nil)
           review_step = check_answers_step
           return if review_step.nil? || current_step_name == review_step
 
           if return_to_review?
             clear_review if current_step_name == return_to_review
             track_review_step
+            track_review_added(Array(ahead_before))
           end
           clear_off_path_answers if clear_off_path_answers?
+        end
+
+        # Keeps {#review_added}: the steps this save brought onto the path
+        # ahead, and those added earlier in the change, while they are still
+        # ahead and have no answer
+        def track_review_added(ahead_before)
+          ahead = review_path_ahead
+          added = ((review_added | (ahead - ahead_before)) & ahead).reject { |step_id| answered_step?(step_id) }
+          set_metadata(:review_added, added.map(&:to_s))
+        end
+
+        # The steps between the current step and check answers, over the
+        # current answers. None when the current step is not on the path, or
+        # is check answers or after it.
+        def review_path_ahead
+          review_step = check_answers_step
+          return [] if review_step.nil? || current_step_name == review_step || !in_flow?(current_step_name)
+
+          path = flow_path(review_step, from: current_step_name)
+          path.empty? ? [] : path[1...-1]
         end
 
         def required_check_answers_step

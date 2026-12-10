@@ -240,10 +240,10 @@ module DfE
           return [] if on_path.empty?
 
           kept = on_path | steps_after(review_step) | skippable_steps
-          answered = (raw_data[:steps] || {}).select { |_step_id, data| data.values.any? { |value| !value.nil? } }
+          answered = (raw_data[:steps] || {}).keys.select { |step_id| answered_step?(step_id) }
           kept_attributes = kept.flat_map { |step_id| step_attribute_names(step_id) }
 
-          cleared = (answered.keys.map(&:to_sym) - kept)
+          cleared = (answered.map(&:to_sym) - kept)
                     .index_with { |step_id| step_attribute_names(step_id) - kept_attributes }
                     .reject { |_step_id, attributes| attributes.empty? }
           return [] if cleared.empty?
@@ -324,6 +324,7 @@ module DfE
         # @api public
         def save_current_step
           operations = steps_operator.operations_for(current_step_name)
+          ahead_before = review_path_ahead if review_navigation? && return_to_review?
 
           operations.each do |operation_class|
             result = execute_operation(operation_class:, step: current_step)
@@ -331,7 +332,7 @@ module DfE
             return false unless result && result[:success]
           end
 
-          keep_review_navigation if review_navigation?
+          keep_review_navigation(ahead_before) if review_navigation?
           true
         end
 
@@ -760,6 +761,12 @@ module DfE
           flat.merge!(metadata)
 
           flat
+        end
+
+        # Whether the store holds an answer for the step: any of its
+        # attributes not nil. A blank answer ("" or []) counts.
+        def answered_step?(step_id)
+          raw_step_data(step_id).values.any? { |value| !value.nil? }
         end
 
         # Steps reachable from a step, over the current answers

@@ -13,10 +13,15 @@
 - **Review navigation** in `CheckYourAnswers`, for changes from check answers
   and edits of saved records:
   - `next_step_in_review(finish:, only:)` goes to the first step ahead that
-    is not valid (a required question left blank is not valid), skipping
-    valid steps, and otherwise to check answers (or `finish:`). It only reads
+    is not valid (a required question left blank is not valid), or that the
+    change brought onto the path with no answer yet, even when valid (an
+    optional question, an information page). It skips the other valid steps,
+    and otherwise goes to check answers (or `finish:`). It only reads
     state, and returns nil (falling through) on or after check answers or when
     the path ahead does not reach it.
+  - `review_added` lists the steps a change brought onto the path that have
+    no answer yet. Each save during a change keeps it, with review navigation
+    on; a step leaves it once answered or off the path ahead.
   - `review_asks_again(origin)` names steps a change asks even when valid, for
     a check answers row that covers several steps. It returns none by default;
     the steps are asked only when they are on the path ahead.

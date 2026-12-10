@@ -1053,7 +1053,11 @@ raises without it):
 
 With funding changed from fee to salary, the user sees the funding question,
 then the skilled worker visa question (new on the path), then check answers.
-Steps that are still valid are skipped.
+Steps that are still valid are skipped, unless the change brought them onto
+the path with no answer yet: change the subject to physics, and an optional
+physics specialism is asked even though a blank answer is valid. Answers that
+come back onto the path (a visa deadline answered before the change) are not
+asked again.
 
 The controller stays as it is: build the wizard with the request params, save
 the step, then redirect. Forms that post to `current_step_path` and Back links
@@ -1097,14 +1101,13 @@ turn it on.
 `on_step(:step, use: [...])` and `add: [...]` keep it. The wizard keeps the
 review once every operation of the step has succeeded, and not when one fails.
 
-**Validate against the current branch.** "Needs an answer" means not valid. A
-required question left blank is not valid, so a required question that a change
-brings onto the path is shown. Steps with nothing required (an optional
-question, an information page) are valid, so they are skipped: return an
-optional question from `review_asks_again` to ask it. A step whose valid options
-depend on an earlier answer (for example age ranges that depend on the level)
-must validate against the current options, or a change to the earlier answer
-will skip it.
+**Validate against the current branch.** "Needs an answer" means not valid, or
+brought onto the path by the change with no answer stored (`review_added`). A
+step with nothing required (an optional question, an information page) that
+was already on the path is valid, so it is skipped: return it from
+`review_asks_again` to ask it. A step whose valid options depend on an earlier
+answer (for example age ranges that depend on the level) must validate against
+the current options, or a change to the earlier answer will skip it.
 
 **One row, several steps.** A step whose answer has no Change link of its own
 can only be changed when navigation shows it. When a check answers row shows
@@ -1145,10 +1148,11 @@ graph.before_previous_step { previous_step_in_review(return_to_review) }
 
 | Method | Returns | Description |
 |--------|---------|-------------|
-| `next_step_in_review(finish:, only:)` | Symbol or nil | The first step ahead, on the path to check answers, that is not valid (a required question left blank is not valid) or is in `review_asks_again`; otherwise `finish` (the check answers step); `only` limits both. nil on or after check answers, or when the path ahead does not reach it, so the callback falls through |
+| `next_step_in_review(finish:, only:)` | Symbol or nil | The first step ahead, on the path to check answers, that is not valid (a required question left blank is not valid), is in `review_added`, or is in `review_asks_again`; otherwise `finish` (the check answers step); `only` limits both. nil on or after check answers, or when the path ahead does not reach it, so the callback falls through |
 | `previous_step_in_review(origin, finish:)` | Symbol or nil | The previous step shown in this change; `finish` on the origin step; nil when there is no origin, so the callback falls through |
 | `track_review_step` | – | Records the current step as shown, for back links |
 | `review_shown` | Array | Steps recorded since the last `clear_review` |
+| `review_added` | Array | Steps the change brought onto the path that have no answer yet. Kept only with `review_navigation?` on, so empty when wired by hand |
 | `clear_review` | – | Forgets the shown steps |
 | `clear_off_path_answers` | Array | Clears the answers of steps no longer on the path; returns their ids |
 
