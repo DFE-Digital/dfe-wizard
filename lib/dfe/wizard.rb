@@ -128,7 +128,7 @@ module DfE
 
     # @!group Default operations in every step of a wizard
     #
-    # Provide default operations
+    # Provide default operations: Validate and Persist
     #
     module Operations
       autoload :Validate, 'dfe/wizard/operations/validate'
