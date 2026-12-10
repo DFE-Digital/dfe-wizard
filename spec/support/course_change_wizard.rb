@@ -190,7 +190,7 @@ module CourseChange
   end
 
   # The same wizard with review navigation built in: the gem adds the
-  # callbacks, the review operation and the change origin on step URLs
+  # callbacks, the review after each save and the change origin on step URLs
   class ReviewWizard < Wizard
     def steps_processor
       DfE::Wizard::StepsProcessor::Graph.draw(self, predicate_caller: state_store) do |graph|

@@ -1046,7 +1046,7 @@ raises without it):
 
 | When | The gem |
 |------|---------|
-| A step saves | Runs `Operations::ReviewNavigation` after Persist. During a change it records the step for Back links, starting afresh on the step whose Change link was followed. On every save of a step on the path, once the steps ahead of it are valid, it clears the answers off the path |
+| A step saves | Once its operations succeed, whatever its `use:` or `add:`, the wizard keeps the review. During a change it records the step for Back links, starting afresh on the step whose Change link was followed. On every save of a step on the path, once the steps ahead of it are valid, it clears the answers off the path |
 | Continue during a change | Goes to the first step ahead that needs an answer, then to check answers |
 | Back during a change | Retraces the steps shown in the change; from the step whose Change link was followed, goes to check answers |
 | A step path is built during a change | Adds `return_to_review`, except to check answers and the steps after it |
@@ -1093,13 +1093,9 @@ the wizard, so keep the overrides public (`review_navigation?` can be either).
 returns a step wins, so remove any review callbacks you wired by hand when you
 turn it on.
 
-**Steps with their own operations.** `on_step(:step, add: [...])` keeps the
-review: `ReviewNavigation` runs after the added operations. `use:` replaces
-every default operation, so list it to keep the review on that step:
-
-```ruby
-builder.on_step(:subject, use: [Operations::Validate, Operations::Persist, Operations::ReviewNavigation])
-```
+**Steps with their own operations.** The review is not an operation, so
+`on_step(:step, use: [...])` and `add: [...]` keep it. The wizard keeps the
+review once every operation of the step has succeeded, and not when one fails.
 
 **Validate against the current branch.** "Needs an answer" means not valid. A
 required question left blank is not valid, so a required question that a change
@@ -1415,8 +1411,9 @@ end
 
 ### Step Operators
 
-Customise what happens when a step is saved. By default, each step runs: `Validate → Persist`,
-then `ReviewNavigation` in a wizard with [review navigation](#review-navigation) on.
+Customise what happens when a step is saved. By default, each step runs: `Validate → Persist`.
+Operations act on the answers. The [review navigation](#review-navigation) is
+the wizard's own, so it runs after the operations, whatever they are.
 
 ```ruby
 def steps_operator
@@ -1424,8 +1421,7 @@ def steps_operator
     # use: replaces the entire pipeline
     b.on_step(:payment, use: [Validate, ProcessPayment, Persist])
 
-    # add: appends to the default pipeline (Validate → Persist → YourOperator,
-    # then ReviewNavigation when review navigation is on)
+    # add: appends to the default pipeline (Validate → Persist → YourOperator)
     b.on_step(:notification, add: [SendConfirmationEmail])
 
     # use: [] skips all operations (useful for review steps)
@@ -1436,8 +1432,7 @@ end
 
 **`use:` - Replace the pipeline**
 
-Completely replaces the default Validate → Persist with your operators
-(`ReviewNavigation` too: list it to keep the review navigation on the step):
+Completely replaces the default Validate → Persist with your operators:
 
 ```ruby
 # Only validate, don't persist (dry run)
@@ -1452,8 +1447,7 @@ b.on_step(:check_answers, use: [])
 
 **`add:` - Extend the pipeline**
 
-Adds operators after the default Validate → Persist (and before
-`ReviewNavigation`, when review navigation is on):
+Adds operators after the default Validate → Persist:
 
 ```ruby
 # Validate → Persist → SendConfirmationEmail

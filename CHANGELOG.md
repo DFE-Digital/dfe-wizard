@@ -25,13 +25,13 @@
 - **`review_navigation?`** turns the review navigation on for a wizard. It is
   false by default, so 1.0 wizards are unchanged. When a wizard returns true
   (it needs `graph.check_answers`, or drawing the graph raises):
-  - **`Operations::ReviewNavigation`** runs after Persist on every step that
-    keeps the default operations (after an `add:` step's own operations; a
-    `use:` step lists it to keep it). During a change it records the step for
-    Back links, starting afresh on the step whose Change link was followed.
-    On every save of a step on the path, once the steps ahead of it on the
-    path to check answers are valid, it clears the answers off the path
-    (`clear_off_path_answers?`). It never returns a failure.
+  - Once a step saves (all its operations succeeded, whatever its `use:` or
+    `add:`), the wizard keeps the review. During a change it records the step
+    for Back links, starting afresh on the step whose Change link was
+    followed. On every save of a step on the path, once the steps ahead of it
+    on the path to check answers are valid, it clears the answers off the
+    path (`clear_off_path_answers?`). It is not an operation: the default
+    operations are still Validate and Persist.
   - The graph gets `before_next_step` and `before_previous_step` callbacks
     for `next_step_in_review` and `previous_step_in_review`, after the
     wizard's own callbacks, which win when they return a step.

@@ -44,8 +44,7 @@ module DfE
         # ## Default Behavior
         #
         # If your wizard doesn't define a `steps_operator` method, this provides:
-        # - **All steps**: Default to [Validate, Persist] operations, plus
-        #   ReviewNavigation when {#review_navigation?} is on
+        # - **All steps**: Default to [Validate, Persist] operations
         # - **No filtering**: Same operations run for all steps
         # - **Extensible**: Override `steps_operator` in your wizard to customize
         #
@@ -302,6 +301,11 @@ module DfE
         #
         # **Fails fast**: stops and returns false on first failed operation.
         #
+        # Once every operation succeeds, a wizard with
+        # {CheckYourAnswers#review_navigation? review_navigation?} on keeps its
+        # review navigation: it records the step during a change and clears
+        # the answers off the path. That runs whatever the step's operations.
+        #
         # @return [Boolean] true if all operations succeeded, false if any failed
         #
         # @example With default operations
@@ -327,6 +331,7 @@ module DfE
             return false unless result && result[:success]
           end
 
+          keep_review_navigation if review_navigation?
           true
         end
 

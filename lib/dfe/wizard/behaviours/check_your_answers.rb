@@ -31,9 +31,11 @@ module DfE
         # `graph.check_answers` (a Linear wizard gets no review navigation).
         # Then:
         #
-        # - saving a step runs {Operations::ReviewNavigation} after Persist:
-        #   during a change it records the step for Back links, and on every
-        #   save on the path it clears the answers the save took off the path
+        # - once a step saves (every one of its operations succeeded, whatever
+        #   its `use:` or `add:`), during a change the wizard records the step
+        #   for Back links, and on every save on the path it clears the
+        #   answers the save took off the path. It is not an operation, so a
+        #   step's operations cannot leave it out.
         # - during a change, Continue goes to the next step that needs an answer
         #   ({#next_step_in_review}), and Back retraces the steps shown
         #   ({#previous_step_in_review}); callbacks of the wizard's own run
@@ -398,6 +400,23 @@ module DfE
         end
 
         private
+
+        # The wizard's own bookkeeping after a step saves, with
+        # {#review_navigation?} on. During a change it records the step for
+        # Back links, starting afresh on the step whose Change link was
+        # followed. On every save of a step on the path it clears the answers
+        # off the path, once {StateManagement#clear_off_path_answers?} allows.
+        # Nothing for the check answers step itself, or a wizard without one.
+        def keep_review_navigation
+          review_step = check_answers_step
+          return if review_step.nil? || current_step_name == review_step
+
+          if return_to_review?
+            clear_review if current_step_name == return_to_review
+            track_review_step
+          end
+          clear_off_path_answers if clear_off_path_answers?
+        end
 
         def required_check_answers_step
           check_answers_step || raise(ArgumentError, 'Declare the check answers step with graph.check_answers')

@@ -53,10 +53,9 @@ RSpec.describe 'review_navigation?' do
         .to eq([DfE::Wizard::Operations::Validate, DfE::Wizard::Operations::Persist])
     end
 
-    it 'end with ReviewNavigation when it is on' do
-      expect(wizard_at(:funding_type).steps_operator.operations_for(:funding_type)).to eq(
-        [DfE::Wizard::Operations::Validate, DfE::Wizard::Operations::Persist, DfE::Wizard::Operations::ReviewNavigation],
-      )
+    it 'are Validate and Persist when it is on too' do
+      expect(wizard_at(:funding_type).steps_operator.operations_for(:funding_type))
+        .to eq([DfE::Wizard::Operations::Validate, DfE::Wizard::Operations::Persist])
     end
   end
 
@@ -154,38 +153,58 @@ RSpec.describe 'review_navigation?' do
       end
     end
 
-    def wizard_class(**on_step)
+    # Fails after the answer is persisted
+    let(:failing_operation) do
+      Class.new do
+        def initialize(repository:, step:); end
+
+        def execute
+          { success: false }
+        end
+      end
+    end
+
+    def wizard_class(step_id = :funding_type, **on_step)
       Class.new(CourseChange::ReviewWizard) do
         define_method(:steps_operator) do
           DfE::Wizard::StepsOperator::Builder.draw(wizard: self, callable: state_store) do |builder|
-            builder.on_step(:funding_type, **on_step)
+            builder.on_step(step_id, **on_step)
           end
         end
       end
     end
 
     it 'keep the review navigation with add:, which runs after their operations' do
-      wizard = submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type,
-                                                                 wizard_class: wizard_class(add: [spy_operation]))
+      submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type,
+                                                        wizard_class: wizard_class(add: [spy_operation]))
 
-      expect(wizard.steps_operator.operations_for(:funding_type).last).to eq(DfE::Wizard::Operations::ReviewNavigation)
       expect(repository.read[:shown_before_own_operation]).to eq([])
       expect(review_shown).to eq(%i[funding_type])
     end
 
-    it 'lose it with use:' do
+    it 'keep it with use:' do
       own_class = wizard_class(use: [DfE::Wizard::Operations::Validate, DfE::Wizard::Operations::Persist])
       submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type, wizard_class: own_class)
 
-      expect(review_shown).to eq([])
+      expect(review_shown).to eq(%i[funding_type])
     end
 
-    it 'keep it with use: when they list it' do
+    it 'do not record or clear anything when one of them fails' do
+      state_store.write(funding_type: 'salary', can_sponsor_skilled_worker_visa: false)
       own_class = wizard_class(use: [DfE::Wizard::Operations::Validate, DfE::Wizard::Operations::Persist,
-                                     DfE::Wizard::Operations::ReviewNavigation])
-      submit(:funding_type, { funding_type: 'salary' }, origin: :funding_type, wizard_class: own_class)
+                                     failing_operation])
+      wizard = wizard_at(:funding_type, { funding_type: 'fee' }, origin: :funding_type, wizard_class: own_class)
 
-      expect(review_shown).to eq(%i[funding_type])
+      expect(wizard.save_current_step).to be(false)
+      expect(review_shown).to eq([])
+      expect(repository.read).to include(funding_type: 'fee', can_sponsor_skilled_worker_visa: false)
+    end
+
+    it 'do not record the check answers step, whatever its operations' do
+      own_class = wizard_class(:check_answers, use: [spy_operation])
+      submit(:check_answers, {}, origin: :funding_type, wizard_class: own_class)
+
+      expect(review_shown).to eq([])
     end
   end
 
